@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contador Oficial de Cagadas</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;font-family:Arial,Helvetica,sans-serif;color:#fff;
+  background:linear-gradient(145deg,#120c08,#2d1a10,#120c08);
+  padding:28px 16px 50px;
+}
+.wrap{width:min(1050px,100%);margin:auto;text-align:center}
+.hero{
+  padding:26px 16px;border-radius:28px;background:rgba(35,22,13,.93);
+  border:2px solid #8a5a32;box-shadow:0 20px 60px rgba(0,0,0,.45);margin-bottom:26px;
+}
+.emoji{font-size:70px}
+h1{margin:5px 0 8px;font-size:clamp(32px,6vw,58px);color:#ffd28d}
+.subtitle{color:#d7b48e;font-size:17px}
+.status{margin-top:12px;font-size:14px;color:#d8c0a8}
+.status.ok{color:#80e69a}.status.err{color:#ff8c8c}
+.total-box{
+  margin:20px auto 0;width:fit-content;padding:12px 20px;border-radius:999px;
+  background:#17100b;border:2px solid #765034;color:#f6d4ad;font-weight:bold;
+}
+.total-box strong{color:#fff;font-size:24px;margin-left:5px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.person-card{
+  background:rgba(30,19,12,.95);border:2px solid #684529;border-radius:22px;
+  padding:22px 12px 20px;box-shadow:0 12px 28px rgba(0,0,0,.35)
+}
+.person-name{
+  min-height:48px;display:flex;align-items:center;justify-content:center;
+  font-size:clamp(18px,2.5vw,26px);font-weight:900;color:#ffd28d
+}
+.person-count{font-size:64px;line-height:1;font-weight:1000;margin:16px 0 18px;text-shadow:0 4px 0 #5d351b}
+.plus{
+  width:86px;height:86px;border-radius:50%;border:0;cursor:pointer;font-size:58px;
+  line-height:1;font-weight:900;color:#fff;background:linear-gradient(145deg,#43b95e,#1f8438);
+  box-shadow:0 8px 0 #116227,0 12px 20px rgba(0,0,0,.32)
+}
+.plus:active{transform:translateY(6px);box-shadow:0 2px 0 #116227}
+.plus:disabled{opacity:.45;cursor:not-allowed}
+.notice{margin-top:24px;color:#c8a98a;font-size:14px}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="hero">
+    <div class="emoji">💩</div>
+    <h1>Contador Oficial de Cagadas</h1>
+    <div class="subtitle">Terminou o serviço? Aperte o + no seu nome.</div>
+    <div class="status" id="status">Conectando ao placar compartilhado...</div>
+    <div class="total-box">TOTAL DO GRUPO: <strong id="total">0</strong></div>
+  </section>
+
+  <section class="grid" id="grid"></section>
+  <div class="notice">Os números são compartilhados em tempo real entre todos que abrirem este site.</div>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+import { getDatabase, ref, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCggSYrKEHaOpEI4571WVItsrx4gqfjthk",
+  authDomain: "contadordecagadas.firebaseapp.com",
+  databaseURL: "https://contadordecagadas-default-rtdb.firebaseio.com",
+  projectId: "contadordecagadas",
+  storageBucket: "contadordecagadas.firebasestorage.app",
+  messagingSenderId: "216130941717",
+  appId: "1:216130941717:web:95c9153c298d51cf462f1c",
+  measurementId: "G-M8L6EXL8FF"
+};
+
+const names = ["Prexeco","Camelo","Migueré","Torpi","Marcos Leonardo","Bricio","Theus","Fineco"];
+const ids = ["prexeco","camelo","miguere","torpi","marcos_leonardo","bricio","theus","fineco"];
+
+const grid = document.getElementById("grid");
+const statusEl = document.getElementById("status");
+const totalEl = document.getElementById("total");
+
+grid.innerHTML = names.map((name, i) => `
+  <div class="person-card">
+    <div class="person-name">${name}</div>
+    <div class="person-count" id="count-${ids[i]}">0</div>
+    <button class="plus" id="btn-${ids[i]}" disabled>+</button>
+  </div>
+`).join("");
+
+function setStatus(text, cls="") {
+  statusEl.textContent = text;
+  statusEl.className = "status " + cls;
+}
+
+try {
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  const countersRef = ref(db, "contadores");
+
+  onValue(countersRef, snapshot => {
+    const data = snapshot.val() || {};
+    let total = 0;
+
+    ids.forEach(id => {
+      const value = Number(data[id] || 0);
+      document.getElementById("count-" + id).textContent = value;
+      total += value;
+    });
+
+    totalEl.textContent = total;
+    document.querySelectorAll(".plus").forEach(btn => btn.disabled = false);
+    setStatus("🟢 Placar compartilhado conectado", "ok");
+  }, error => {
+    console.error(error);
+    setStatus("Erro ao acessar o banco de dados.", "err");
+  });
+
+  ids.forEach(id => {
+    document.getElementById("btn-" + id).addEventListener("click", async () => {
+      const btn = document.getElementById("btn-" + id);
+      btn.disabled = true;
+      try {
+        const personRef = ref(db, "contadores/" + id);
+        await runTransaction(personRef, current => (Number(current) || 0) + 1);
+      } catch (e) {
+        console.error(e);
+        alert("Não foi possível registrar. Tente novamente.");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
+
+} catch (e) {
+  console.error(e);
+  setStatus("Firebase ainda não foi configurado. Veja o arquivo README_SETUP.txt.", "err");
+}
+</script>
+</body>
+</html>
